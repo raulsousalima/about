@@ -18,6 +18,13 @@ function token() {
   return existsSync(f) ? readFileSync(f, 'utf8').trim() : '' // vazio: na nuvem o proxy injeta o header
 }
 
+// Modo do repositório, em <repo>/.claude/deck.json: {"mode": "status"} manda só estado e contagem de tarefas,
+// sem nomes de arquivos, comandos, textos de tarefas ou falas do agente (para repos de cliente).
+function mode(root) {
+  try { return JSON.parse(readFileSync(join(root, '.claude', 'deck.json'), 'utf8')).mode === 'status' ? 'status' : 'full' }
+  catch { return 'full' }
+}
+
 const cut = (s, n = 140) => {
   if (!s) return null
   s = String(s).replace(/\s+/g, ' ').trim()
@@ -88,6 +95,11 @@ async function main() {
     body.kind = 'say'; body.summary = cut(h.last_assistant_message || lastAssistantText(h.transcript_path))
   } else if (!['SessionStart', 'UserPromptSubmit', 'SessionEnd'].includes(ev)) {
     return
+  }
+
+  if (mode(root) === 'status') {
+    delete body.summary; delete body.tool
+    if (body.tasks) body.tasks = body.tasks.map(t => ({ t: null, s: t.s }))
   }
 
   const headers = { 'content-type': 'application/json', apikey: ANON, authorization: `Bearer ${ANON}` }
